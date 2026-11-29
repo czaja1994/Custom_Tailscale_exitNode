@@ -1,0 +1,15 @@
+120
+ts-gw
+vmbr0
+20
+192.168.20.50/24
+192.168.20.1
+1.1.1.1
+local-lvm
+192.168.20.0/24
+1
+yes
+tskey-auth-FIXTURE123
+192.168.20.6
+nas.home
+media

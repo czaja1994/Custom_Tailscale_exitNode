@@ -9,8 +9,11 @@ warn() { printf '\033[1;33m!!\033[0m %s\n' "$*" >&2; }
 die()  { printf '\033[1;31mERROR:\033[0m %s\n' "$*" >&2; exit 1; }
 
 # run CMD... : execute, or only print when DRY_RUN=1.
+# Set RUN_MASK to a secret to hide it in the printed command.
 run() {
-  printf '+ %s\n' "$*"
+  local shown="$*"
+  [[ -n "${RUN_MASK:-}" ]] && shown="${shown//"$RUN_MASK"/tskey-auth-****}"
+  printf '+ %s\n' "$shown"
   [[ "${DRY_RUN:-0}" == "1" ]] && return 0
   "$@"
 }
