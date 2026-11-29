@@ -197,10 +197,16 @@ setup_tailscale() {
   run pct push "$CTID" "$keyfile" /root/.ts-authkey --perms 0600
   rm -f "$keyfile"
 
-  run pct exec "$CTID" -- env \
+  if ! run pct exec "$CTID" -- env \
     TS_AUTHKEY_FILE=/root/.ts-authkey TS_HOSTNAME="$CT_HOSTNAME" \
     TS_ROUTES="$routes" TS_EXIT_NODE="$EXIT_NODE" \
-    bash /root/setup-in-ct.sh
+    bash /root/setup-in-ct.sh; then
+    warn "Tailscale setup inside container $CTID failed (see the messages above)."
+    warn "The auth key was removed from the container. Fix the cause (for example"
+    warn "an expired or mistyped key), then start over with:"
+    warn "  pct stop $CTID; pct destroy $CTID; ./install.sh"
+    return 1
+  fi
   if [[ "$DRY_RUN" == "1" ]]; then
     echo "+ (inside CT) tailscale up --auth-key=file:/root/.ts-authkey --hostname=${CT_HOSTNAME} --advertise-routes=${routes}$([[ "$EXIT_NODE" == yes ]] && echo ' --advertise-exit-node')"
   fi

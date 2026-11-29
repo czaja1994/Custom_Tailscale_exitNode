@@ -56,3 +56,27 @@ test_check_tun_fails_without_device() {
   rc=$( ( _load_install; set +e; TUN_DEV=/nonexistent/tun check_tun >/dev/null 2>&1; echo $? ) )
   assert_eq "1" "$rc" fix_check_tun_missing
 }
+
+test_setup_in_ct_always_removes_key_file() {
+  local s
+  s="$(cat "$ROOT/lib/setup-in-ct.sh")"
+  # shellcheck disable=SC2016
+  assert_contains "$s" "trap 'rm -f \"\${TS_AUTHKEY_FILE:-}\"' EXIT" fix_key_file_trap
+  assert_contains "$s" "export LANG=C.UTF-8 LC_ALL=C.UTF-8" fix_locale
+}
+
+test_setup_failure_prints_retry_hint() {
+  local out
+  out=$( (
+    _load_install
+    set +e
+    DRY_RUN=0; CTID=199; SITE_ID=1; SUBNETS=192.168.20.0/24; EXIT_NODE=yes
+    TS_AUTHKEY=tskey-auth-X; CT_HOSTNAME=ts-gw
+    # shellcheck disable=SC2329
+    pct() { [[ "$1" == exec ]] && return 1; return 0; }
+    setup_tailscale 2>&1
+    echo "rc=$?"
+  ) )
+  assert_contains "$out" "pct destroy 199" fix_retry_hint
+  assert_contains "$out" "rc=1" fix_setup_fail_rc
+}

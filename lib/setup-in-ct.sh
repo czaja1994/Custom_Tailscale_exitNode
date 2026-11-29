@@ -6,6 +6,9 @@
 # First login also needs TS_AUTHKEY_FILE (a 0600 file holding the auth key),
 # or TS_AUTHKEY (written to a temporary 0600 file for you).
 set -euo pipefail
+export LANG=C.UTF-8 LC_ALL=C.UTF-8
+# Never leave the auth key behind, even when something fails.
+trap 'rm -f "${TS_AUTHKEY_FILE:-}"' EXIT
 
 : "${TS_HOSTNAME:?TS_HOSTNAME is required}"
 : "${TS_ROUTES:?TS_ROUTES is required}"
@@ -77,6 +80,5 @@ else
   tailscale up --auth-key="file:${TS_AUTHKEY_FILE}" --hostname="$TS_HOSTNAME" \
     --advertise-routes="$TS_ROUTES" "$exit_flag"
 fi
-rm -f "${TS_AUTHKEY_FILE:-}"
 
 tailscale status
