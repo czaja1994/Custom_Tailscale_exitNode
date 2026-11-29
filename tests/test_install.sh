@@ -22,7 +22,7 @@ test_install_masks_authkey() {
   local out
   out="$(_dry_run_output)"
   assert_not_contains "$out" "tskey-auth-FIXTURE123" install_key_masked
-  assert_contains "$out" "tskey-auth-****" install_key_mask_shown
+  assert_contains "$out" "/root/.ts-authkey" install_key_via_file
 }
 
 test_install_rejects_bad_key_before_create() {

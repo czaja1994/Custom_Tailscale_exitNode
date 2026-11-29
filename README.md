@@ -57,7 +57,7 @@ questions and prints every command without changing anything.
 | Subnets to share | container's subnet | Comma separated, e.g. `192.168.10.0/24, 192.168.20.0/24` |
 | 4via6 site ID | `1` | 0–65535, unique per location if you ever add a second site |
 | Exit node | `yes` | |
-| Auth key | – | Hidden while typing; masked in all output |
+| Auth key | – | Hidden while typing, never printed, handed to the container as a 0600 file |
 | NAS IP / name / share | – | Only used to print the client commands |
 
 Answers are saved to `.env` (`chmod 600`, git-ignored; it contains the auth
@@ -69,8 +69,13 @@ Tailscale does not trust new routes automatically. After the install open
 <https://login.tailscale.com/admin/machines>, click your `ts-gw` →
 **Edit route settings**, tick every subnet and **Use as exit node**.
 
-The installer also prints an `autoApprovers` block for your tailnet policy
-(*Access controls*), so future changes are approved automatically.
+**Then disable key expiry** for `ts-gw` on the same page (*…* → *Disable key
+expiry*). Otherwise the gateway silently drops off your tailnet after 180 days.
+
+The installer also prints an optional `autoApprovers` block for your tailnet
+policy (*Access controls*). It only applies to routes advertised after you
+save it. For a stricter setup create a tag (e.g. `tag:ts-gw`), generate the
+auth key with that tag, and use the tag as the approver.
 
 ## VLANs
 

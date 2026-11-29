@@ -53,7 +53,7 @@ ask() {
       printf -v "$var" '%s' "$ans"
       return 0
     fi
-    warn "Invalid value: '${ans}'"
+    if [[ "$secret" == "secret" ]]; then warn "Invalid value (hidden)"; else warn "Invalid value: '${ans}'"; fi
     [[ -t 0 ]] || die "Invalid answer for: $q"
   done
 }
@@ -68,11 +68,19 @@ fqdn_ok() { local p; [[ -n "$1" && "$1" != *..* && "$1" != .* && "$1" != *. ]] |
 subnets_ok() { build_routes 0 "$1" yes >/dev/null; }
 dns_ok() { local d; for d in $1; do valid_ipv4 "$d" || return 1; done; [[ -n "$1" ]]; }
 
+TUN_DEV="${TUN_DEV:-/dev/net/tun}"
+
+check_tun() {
+  [[ -c "$TUN_DEV" ]] || modprobe tun 2>/dev/null || true
+  [[ -c "$TUN_DEV" ]] || { warn "$TUN_DEV not found on the host (load the tun module: modprobe tun)."; return 1; }
+}
+
 preflight() {
   [[ "$DRY_RUN" == "1" ]] && { info "Dry run: nothing will be changed."; return 0; }
   [[ $EUID -eq 0 ]] || die "Run as root on the Proxmox host."
   command -v pveversion >/dev/null 2>&1 || die "This is not a Proxmox VE host (pveversion not found)."
   command -v pct >/dev/null 2>&1 || die "pct not found."
+  check_tun || die "Cannot continue without /dev/net/tun on the host."
 }
 
 default_ctid() {
@@ -179,14 +187,24 @@ wait_network() {
 }
 
 setup_tailscale() {
-  local routes
+  local routes keyfile
   routes="$(build_routes "$SITE_ID" "$SUBNETS" "$EXIT_NODE")"
   run pct push "$CTID" "$SCRIPT_DIR/lib/setup-in-ct.sh" /root/setup-in-ct.sh --perms 0755
-  RUN_MASK="$TS_AUTHKEY" run pct exec "$CTID" -- env \
-    TS_AUTHKEY="$TS_AUTHKEY" TS_HOSTNAME="$CT_HOSTNAME" \
+
+  # Hand the auth key over as a 0600 file, never on a command line.
+  keyfile="$(umask 077; mktemp)"
+  printf '%s' "$TS_AUTHKEY" > "$keyfile"
+  run pct push "$CTID" "$keyfile" /root/.ts-authkey --perms 0600
+  rm -f "$keyfile"
+
+  run pct exec "$CTID" -- env \
+    TS_AUTHKEY_FILE=/root/.ts-authkey TS_HOSTNAME="$CT_HOSTNAME" \
     TS_ROUTES="$routes" TS_EXIT_NODE="$EXIT_NODE" \
     bash /root/setup-in-ct.sh
-  [[ "$DRY_RUN" == "1" ]] && echo "+ (inside CT) tailscale up --advertise-routes=${routes}$([[ "$EXIT_NODE" == yes ]] && echo ' --advertise-exit-node')"
+  if [[ "$DRY_RUN" == "1" ]]; then
+    echo "+ (inside CT) tailscale up --auth-key=file:/root/.ts-authkey --hostname=${CT_HOSTNAME} --advertise-routes=${routes}$([[ "$EXIT_NODE" == yes ]] && echo ' --advertise-exit-node')"
+  fi
+  return 0
 }
 
 print_approval() {
@@ -200,9 +218,13 @@ Open https://login.tailscale.com/admin/machines, click "${CT_HOSTNAME}" >
 $(tr ',' '\n' <<<"$routes" | sed 's/^/  - /')
 $([[ "$EXIT_NODE" == yes ]] && echo "  - Use as exit node")
 
-Or approve automatically from now on: add this to your tailnet policy
-(Access controls). Replace autogroup:member with your user, group or tag
-if you want to be stricter:
+IMPORTANT: on the same page use "..." > "Disable key expiry" for ${CT_HOSTNAME},
+otherwise the gateway silently drops off the tailnet after 180 days.
+
+Optional: approve routes automatically in future. Add this to your tailnet
+policy (Access controls). It only applies to routes advertised AFTER you
+save it. For a stricter setup, create a tag (e.g. tag:ts-gw), generate the
+auth key with that tag, and use "tag:ts-gw" instead of autogroup:member:
 
   "autoApprovers": {
     "routes": {
@@ -234,4 +256,6 @@ main() {
   info "Done. Run ./install.sh --client-only any time to see the client commands again."
 }
 
-main
+if [[ -z "${INSTALL_NO_MAIN:-}" ]]; then
+  main
+fi
