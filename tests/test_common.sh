@@ -6,7 +6,7 @@ test_via6_prefix_site1() {
   assert_eq "fd7a:115c:a1e0:b1a:0:1:c0a8:100/120" "$(via6_prefix 1 192.168.1.0/24)" via6_prefix_site1
 }
 test_via6_addr_site1() {
-  assert_eq "fd7a:115c:a1e0:b1a:0:1:c0a8:106" "$(via6_addr 1 192.168.1.6)" via6_addr_site1
+  assert_eq "fd7a:115c:a1e0:b1a:0:1:c0a8:114" "$(via6_addr 1 192.168.1.20)" via6_addr_site1
 }
 test_via6_prefix_site10_is_hex() {
   assert_eq "fd7a:115c:a1e0:b1a:0:a:a00:0/104" "$(via6_prefix 10 10.0.0.0/8)" via6_prefix_site10
@@ -33,7 +33,7 @@ test_valid_cidr() {
   assert_fail cidr_nomask valid_cidr 192.168.1.0
 }
 test_valid_ipv4() {
-  assert_ok ipv4_ok valid_ipv4 192.168.1.6
+  assert_ok ipv4_ok valid_ipv4 192.168.1.20
   assert_fail ipv4_256 valid_ipv4 256.1.1.1
   assert_fail ipv4_short valid_ipv4 1.2.3
 }
